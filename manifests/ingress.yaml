@@ -20,4 +20,4 @@ spec:
               service:
                 name: pingpong-svc
                 port:
-                  number: 2346
+                  number: 2345
