@@ -1,48 +1,40 @@
 const crypto = require("crypto");
 const fs = require("fs");
 const http = require("http");
-const path = require("path");
 
-const mode = process.env.MODE || "reader";
-const filePath = process.env.LOG_FILE || "/usr/src/app/files/log.txt";
-const dirPath = path.dirname(filePath);
+const randomString = crypto.randomUUID();
+let latestTimestamp = new Date().toISOString();
+const countFile = process.env.PINGPONG_FILE || "/usr/src/app/files/pingpong.txt";
 
-fs.mkdirSync(dirPath, { recursive: true });
+setInterval(() => {
+  latestTimestamp = new Date().toISOString();
+  console.log(`${latestTimestamp}: ${randomString}`);
+}, 5000);
 
-if (mode === "generator") {
-  const randomString = crypto.randomUUID();
-
-  const writeLine = () => {
-    const line = `${new Date().toISOString()}: ${randomString}\n`;
-    fs.appendFileSync(filePath, line, "utf8");
-    console.log(line.trim());
-  };
-
-  writeLine();
-  setInterval(writeLine, 5000);
-} else {
-  const port = process.env.PORT || 3000;
-
-  const server = http.createServer((req, res) => {
-    if (req.method === "GET") {
-      try {
-        const content = fs.existsSync(filePath)
-          ? fs.readFileSync(filePath, "utf8")
-          : "No logs yet\n";
-        res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
-        res.end(content);
-      } catch (err) {
-        res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
-        res.end(`Error reading file: ${err.message}\n`);
-      }
-      return;
-    }
-
-    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end("Not found\n");
-  });
-
-  server.listen(port, () => {
-    console.log(`Reader server started in port ${port}`);
-  });
+function getPingPongCount() {
+  try {
+    if (!fs.existsSync(countFile)) return 0;
+    const n = parseInt(fs.readFileSync(countFile, "utf8").trim(), 10);
+    return Number.isNaN(n) ? 0 : n;
+  } catch {
+    return 0;
+  }
 }
+
+const port = process.env.PORT || 3000;
+
+const server = http.createServer((req, res) => {
+  if (req.method === "GET") {
+    const pongs = getPingPongCount();
+    res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end(`${latestTimestamp}: ${randomString}.Ping / Pongs: ${pongs}\n`);
+    return;
+  }
+
+  res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+  res.end("Not found\n");
+});
+
+server.listen(port, () => {
+  console.log(`Log-output server started in port ${port}`);
+});

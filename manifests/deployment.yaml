@@ -12,23 +12,15 @@ spec:
       labels:
         app: log-output
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: k3d-k3s-default-agent-0
       volumes:
-        - name: shared-logs
-          emptyDir: {}
+        - name: shared-data
+          persistentVolumeClaim:
+            claimName: pingpong-claim
       containers:
-        - name: log-generator
-          image: maleksekkaf/log-output:0.3
-          env:
-            - name: MODE
-              value: "generator"
+        - name: log-output
+          image: maleksekkaf/log-output:0.4
           volumeMounts:
-            - name: shared-logs
-              mountPath: /usr/src/app/files
-        - name: log-reader
-          image: maleksekkaf/log-output:0.3
-          env:
-            - name: MODE
-              value: "reader"
-          volumeMounts:
-            - name: shared-logs
+            - name: shared-data
               mountPath: /usr/src/app/files
