@@ -1,31 +1,41 @@
 const crypto = require("crypto");
-const fs = require("fs");
 const http = require("http");
 
 const randomString = crypto.randomUUID();
 let latestTimestamp = new Date().toISOString();
-const countFile = process.env.PINGPONG_FILE || "/usr/src/app/files/pingpong.txt";
+const pingpongUrl = process.env.PINGPONG_URL || "http://pingpong-svc:2346/count";
 
 setInterval(() => {
   latestTimestamp = new Date().toISOString();
   console.log(`${latestTimestamp}: ${randomString}`);
 }, 5000);
 
-function getPingPongCount() {
-  try {
-    if (!fs.existsSync(countFile)) return 0;
-    const n = parseInt(fs.readFileSync(countFile, "utf8").trim(), 10);
-    return Number.isNaN(n) ? 0 : n;
-  } catch {
-    return 0;
-  }
+function fetchPongCount() {
+  return new Promise((resolve) => {
+    http
+      .get(pingpongUrl, (res) => {
+        if (res.statusCode !== 200) {
+          res.resume();
+          return resolve(0);
+        }
+        let raw = "";
+        res.on("data", (chunk) => {
+          raw += chunk;
+        });
+        res.on("end", () => {
+          const n = parseInt(raw.trim(), 10);
+          resolve(Number.isNaN(n) ? 0 : n);
+        });
+      })
+      .on("error", () => resolve(0));
+  });
 }
 
 const port = process.env.PORT || 3000;
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
   if (req.method === "GET") {
-    const pongs = getPingPongCount();
+    const pongs = await fetchPongCount();
     res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
     res.end(`${latestTimestamp}: ${randomString}.Ping / Pongs: ${pongs}\n`);
     return;
@@ -33,6 +43,11 @@ const server = http.createServer((req, res) => {
 
   res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
   res.end("Not found\n");
+});
+
+process.on("SIGTERM", () => {
+  console.log("Received SIGTERM, shutting down...");
+  server.close(() => process.exit(0));
 });
 
 server.listen(port, () => {

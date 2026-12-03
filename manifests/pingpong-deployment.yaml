@@ -12,15 +12,6 @@ spec:
       labels:
         app: pingpong
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: k3d-k3s-default-agent-0
-      volumes:
-        - name: shared-data
-          persistentVolumeClaim:
-            claimName: pingpong-claim
       containers:
         - name: pingpong
-          image: maleksekkaf/pingpong:0.4
-          volumeMounts:
-            - name: shared-data
-              mountPath: /usr/src/app/files
+          image: maleksekkaf/pingpong:0.5

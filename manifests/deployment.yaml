@@ -12,15 +12,9 @@ spec:
       labels:
         app: log-output
     spec:
-      nodeSelector:
-        kubernetes.io/hostname: k3d-k3s-default-agent-0
-      volumes:
-        - name: shared-data
-          persistentVolumeClaim:
-            claimName: pingpong-claim
       containers:
         - name: log-output
-          image: maleksekkaf/log-output:0.4
-          volumeMounts:
-            - name: shared-data
-              mountPath: /usr/src/app/files
+          image: maleksekkaf/log-output:0.5
+          env:
+            - name: PINGPONG_URL
+              value: "http://pingpong-svc:2346/count"
