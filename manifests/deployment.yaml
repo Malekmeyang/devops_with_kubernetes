@@ -15,8 +15,10 @@ spec:
     spec:
       containers:
         - name: log-output
-          image: maleksekkaf/log-output:0.6
+          image: maleksekkaf/log-output:0.7
           env:
+            - name: PORT
+              value: "2345"
             - name: PINGPONG_URL
               value: "http://pingpong-svc:2346/count"
             - name: MESSAGE
@@ -24,6 +26,11 @@ spec:
                 configMapKeyRef:
                   name: log-output-config
                   key: MESSAGE
+            - name: INFO_FILE_PATH
+              valueFrom:
+                configMapKeyRef:
+                  name: log-output-config
+                  key: INFO_FILE_PATH
           volumeMounts:
             - name: config-volume
               mountPath: /etc/config

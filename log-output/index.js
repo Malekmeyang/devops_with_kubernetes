@@ -2,18 +2,18 @@ const http = require("http");
 const fs = require("fs");
 const crypto = require("crypto");
 
-const port = process.env.PORT || 2345;
-const pingpongUrl = process.env.PINGPONG_URL || "http://pingpong-svc:2346/count";
-const message = process.env.MESSAGE || "";
-const infoFilePath = "/etc/config/information.txt";
+const port = Number(process.env.PORT);
+const pingpongUrl = process.env.PINGPONG_URL;
+const message = process.env.MESSAGE;
+const infoFilePath = process.env.INFO_FILE_PATH;
 const instanceId = crypto.randomUUID();
 
+if (!port || !pingpongUrl || !infoFilePath) {
+  throw new Error("Missing required env variables");
+}
+
 function readInfoFile() {
-  try {
-    return fs.readFileSync(infoFilePath, "utf8").trim();
-  } catch {
-    return "";
-  }
+  return fs.readFileSync(infoFilePath, "utf8").trim();
 }
 
 async function getPingCount() {
@@ -46,6 +46,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(port, () => {
-  console.log(`log-output listening on port ${port}`);
-});
+server.listen(port);

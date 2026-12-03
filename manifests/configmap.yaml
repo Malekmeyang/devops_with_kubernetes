@@ -5,5 +5,6 @@ metadata:
   namespace: exercises
 data:
   MESSAGE: "hello world"
+  INFO_FILE_PATH: "/etc/config/information.txt"
   information.txt: |
     this text is from file
