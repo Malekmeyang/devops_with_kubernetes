@@ -1,17 +1,23 @@
 const http = require("http");
+const { Pool } = require("pg");
 
 const port = Number(process.env.PORT);
+const databaseUrl = process.env.DATABASE_URL;
 
-if (!port) {
-  throw new Error("Missing required env variable: PORT");
+if (!port || !databaseUrl) {
+  throw new Error("Missing required env variables: PORT, DATABASE_URL");
 }
 
-const todos = [
-  { id: 1, text: "kbl" },
-  { id: 2, text: "hae kahvia" },
-  { id: 3, text: "pain puuta" },
-];
-let nextId = 4;
+const pool = new Pool({ connectionString: databaseUrl });
+
+async function initDb() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS todos (
+      id SERIAL PRIMARY KEY,
+      text VARCHAR(140) NOT NULL
+    );
+  `);
+}
 
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
@@ -37,14 +43,15 @@ function readJsonBody(req) {
 const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || "/").split("?")[0];
 
-  if (req.method === "GET" && urlPath === "/todos") {
-    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-    res.end(JSON.stringify(todos));
-    return;
-  }
+  try {
+    if (req.method === "GET" && urlPath === "/todos") {
+      const result = await pool.query("SELECT id, text FROM todos ORDER BY id ASC");
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify(result.rows));
+      return;
+    }
 
-  if (req.method === "POST" && urlPath === "/todos") {
-    try {
+    if (req.method === "POST" && urlPath === "/todos") {
       const body = await readJsonBody(req);
       const text = typeof body.text === "string" ? body.text.trim() : "";
 
@@ -60,27 +67,41 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      const item = { id: nextId++, text };
-      todos.push(item);
+      const result = await pool.query(
+        "INSERT INTO todos (text) VALUES ($1) RETURNING id, text",
+        [text]
+      );
 
       res.writeHead(201, { "Content-Type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify(item));
-    } catch (err) {
-      res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
-      res.end(JSON.stringify({ error: err.message }));
+      res.end(JSON.stringify(result.rows[0]));
+      return;
     }
-    return;
+
+    res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify({ error: "Not found" }));
+  } catch (err) {
+    console.error("Request error:", err);
+    res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify({ error: "Internal server error" }));
   }
-
-  res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
-  res.end(JSON.stringify({ error: "Not found" }));
 });
 
-process.on("SIGTERM", () => {
+async function start() {
+  await initDb();
+  server.listen(port, () => {
+    console.log(`Todo backend listening on port ${port}`);
+  });
+}
+
+process.on("SIGTERM", async () => {
   console.log("Received SIGTERM, shutting down...");
-  server.close(() => process.exit(0));
+  server.close(async () => {
+    await pool.end();
+    process.exit(0);
+  });
 });
 
-server.listen(port, () => {
-  console.log(`Todo backend listening on port ${port}`);
+start().catch((err) => {
+  console.error("Failed to start:", err);
+  process.exit(1);
 });
