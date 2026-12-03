@@ -1,6 +1,10 @@
 const http = require("http");
 
-const port = process.env.PORT || 3000;
+const port = Number(process.env.PORT);
+
+if (!port) {
+  throw new Error("Missing required env variable: PORT");
+}
 
 const todos = [
   { id: 1, text: "kbl" },

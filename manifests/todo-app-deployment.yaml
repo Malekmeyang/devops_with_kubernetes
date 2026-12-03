@@ -21,12 +21,32 @@ spec:
             claimName: pingpong-claim
       containers:
         - name: todo-app
-          image: maleksekkaf/todo-app:0.9
+          image: maleksekkaf/todo-app:0.10
           env:
             - name: PORT
               value: "3000"
             - name: CACHE_DIR
               value: "/usr/src/app/files/todo-cache"
+            - name: IMAGE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-config
+                  key: IMAGE_URL
+            - name: IMAGE_FILE_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-config
+                  key: IMAGE_FILE_NAME
+            - name: META_FILE_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-config
+                  key: META_FILE_NAME
+            - name: IMAGE_TTL_MS
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-config
+                  key: IMAGE_TTL_MS
           volumeMounts:
             - name: todo-cache
               mountPath: /usr/src/app/files

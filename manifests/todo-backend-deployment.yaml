@@ -2,6 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: todo-backend-dep
+  namespace: project
 spec:
   replicas: 1
   selector:
@@ -14,4 +15,7 @@ spec:
     spec:
       containers:
         - name: todo-backend
-          image: maleksekkaf/todo-backend:0.1
+          image: maleksekkaf/todo-backend:0.2
+          env:
+            - name: PORT
+              value: "3000"

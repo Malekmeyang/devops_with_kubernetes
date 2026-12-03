@@ -1,10 +1,10 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: log-output-config
-  namespace: exercises
+  name: todo-config
+  namespace: project
 data:
-  MESSAGE: "hello world"
-  INFO_FILE_PATH: "/etc/config/information.txt"
-  information.txt: |
-    this text is from file
+  IMAGE_URL: "https://picsum.photos/1200"
+  IMAGE_FILE_NAME: "image.jpg"
+  META_FILE_NAME: "meta.json"
+  IMAGE_TTL_MS: "600000"

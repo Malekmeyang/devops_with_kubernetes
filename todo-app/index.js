@@ -3,11 +3,19 @@ const http = require("http");
 const https = require("https");
 const path = require("path");
 
-const port = process.env.PORT || 3000;
-const cacheDir = process.env.CACHE_DIR || path.join(__dirname, "cache");
-const imagePath = path.join(cacheDir, "image.jpg");
-const metaPath = path.join(cacheDir, "meta.json");
-const ttlMs = 10 * 60 * 1000;
+const port = Number(process.env.PORT);
+const cacheDir = process.env.CACHE_DIR;
+const imageUrl = process.env.IMAGE_URL;
+const imageFileName = process.env.IMAGE_FILE_NAME;
+const metaFileName = process.env.META_FILE_NAME;
+const ttlMs = Number(process.env.IMAGE_TTL_MS);
+
+if (!port || !cacheDir || !imageUrl || !imageFileName || !metaFileName || !ttlMs) {
+  throw new Error("Missing required env variables");
+}
+
+const imagePath = path.join(cacheDir, imageFileName);
+const metaPath = path.join(cacheDir, metaFileName);
 
 fs.mkdirSync(cacheDir, { recursive: true });
 
@@ -66,7 +74,7 @@ async function ensureImage() {
   const now = Date.now();
 
   if (!hasImage || !meta || !meta.fetchedAt) {
-    await downloadImage("https://picsum.photos/1200", imagePath);
+    await downloadImage(imageUrl, imagePath);
     writeMeta({ fetchedAt: now });
     return;
   }
