@@ -15,4 +15,9 @@ spec:
     spec:
       containers:
         - name: pingpong
-          image: maleksekkaf/pingpong:0.5
+          image: maleksekkaf/pingpong:0.8
+          env:
+            - name: PORT
+              value: "3000"
+            - name: DATABASE_URL
+              value: "postgres://pingpong:pingpongpass@postgres-stset-0.postgres-svc.exercises.svc.cluster.local:5432/pingpongdb"
