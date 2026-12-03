@@ -9,6 +9,12 @@ const imagePath = path.join(cacheDir, "image.jpg");
 const metaPath = path.join(cacheDir, "meta.json");
 const ttlMs = 10 * 60 * 1000;
 
+const initialTodos = [
+  "Learn Kubernetes",
+  "Build a todo app",
+  "Deploy with Ingress and PersistentVolume",
+];
+
 fs.mkdirSync(cacheDir, { recursive: true });
 
 function downloadImage(url, dest, hops = 5) {
@@ -76,6 +82,14 @@ async function ensureImage() {
   }
 }
 
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
 const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/image.jpg") {
     try {
@@ -93,6 +107,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "GET" && req.url === "/") {
+    const todoItems = initialTodos
+      .map((item) => `<li>${escapeHtml(item)}</li>`)
+      .join("\n    ");
+
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     res.end(`<!DOCTYPE html>
 <html lang="en">
@@ -100,14 +118,40 @@ const server = http.createServer(async (req, res) => {
   <meta charset="UTF-8" />
   <title>Todo App</title>
   <style>
-    body { font-family: sans-serif; text-align: center; margin: 2rem; }
-    img { max-width: 520px; width: 100%; border-radius: 12px; display: block; margin: 1.5rem auto; }
+    body { font-family: sans-serif; margin: 24px; }
+    img { width: 250px; display: block; margin: 12px 0; }
+    form { margin: 12px 0; }
+    input { padding: 6px; width: 260px; }
+    button { padding: 6px 12px; }
+    ul { padding-left: 20px; }
   </style>
 </head>
 <body>
   <h1>Todo App</h1>
-  <img src="/image.jpg" alt="Daily/hourly image" />
-  <p>Devops</p>
+  <img src="/image.jpg" alt="Hourly image" />
+  <form id="todo-form">
+    <input
+      id="todo-input"
+      type="text"
+      maxlength="140"
+      placeholder="New todo (max 140 chars)"
+    />
+    <button type="submit">Send</button>
+  </form>
+  <ul id="todo-list">
+    ${todoItems}
+  </ul>
+  <p>DevOps with Kubernetes 2026</p>
+  <script>
+    const form = document.getElementById("todo-form");
+    const input = document.getElementById("todo-input");
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = input.value.trim();
+      if (!val || val.length > 140) return;
+      input.value = "";
+    });
+  </script>
 </body>
 </html>`);
     return;
