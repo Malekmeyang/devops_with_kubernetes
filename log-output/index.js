@@ -1,55 +1,51 @@
-const crypto = require("crypto");
 const http = require("http");
+const fs = require("fs");
+const crypto = require("crypto");
 
-const randomString = crypto.randomUUID();
-let latestTimestamp = new Date().toISOString();
+const port = process.env.PORT || 2345;
 const pingpongUrl = process.env.PINGPONG_URL || "http://pingpong-svc:2346/count";
+const message = process.env.MESSAGE || "";
+const infoFilePath = "/etc/config/information.txt";
+const instanceId = crypto.randomUUID();
 
-setInterval(() => {
-  latestTimestamp = new Date().toISOString();
-  console.log(`${latestTimestamp}: ${randomString}`);
-}, 5000);
-
-function fetchPongCount() {
-  return new Promise((resolve) => {
-    http
-      .get(pingpongUrl, (res) => {
-        if (res.statusCode !== 200) {
-          res.resume();
-          return resolve(0);
-        }
-        let raw = "";
-        res.on("data", (chunk) => {
-          raw += chunk;
-        });
-        res.on("end", () => {
-          const n = parseInt(raw.trim(), 10);
-          resolve(Number.isNaN(n) ? 0 : n);
-        });
-      })
-      .on("error", () => resolve(0));
-  });
+function readInfoFile() {
+  try {
+    return fs.readFileSync(infoFilePath, "utf8").trim();
+  } catch {
+    return "";
+  }
 }
 
-const port = process.env.PORT || 3000;
+async function getPingCount() {
+  const res = await fetch(pingpongUrl);
+  const text = await res.text();
+  const match = text.match(/(\d+)/);
+  return match ? Number(match[1]) : 0;
+}
+
+async function buildOutput() {
+  const fileContent = readInfoFile();
+  const timestamp = new Date().toISOString();
+  const pingCount = await getPingCount();
+
+  return [
+    `file content: ${fileContent}`,
+    `env variable: MESSAGE=${message}`,
+    `${timestamp}: ${instanceId}.Ping / Pongs: ${pingCount}`,
+  ].join("\n");
+}
 
 const server = http.createServer(async (req, res) => {
-  if (req.method === "GET") {
-    const pongs = await fetchPongCount();
+  try {
+    const output = await buildOutput();
     res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end(`${latestTimestamp}: ${randomString}.Ping / Pongs: ${pongs}\n`);
-    return;
+    res.end(output);
+  } catch (err) {
+    res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end(`Error: ${err.message}`);
   }
-
-  res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-  res.end("Not found\n");
-});
-
-process.on("SIGTERM", () => {
-  console.log("Received SIGTERM, shutting down...");
-  server.close(() => process.exit(0));
 });
 
 server.listen(port, () => {
-  console.log(`Log-output server started in port ${port}`);
+  console.log(`log-output listening on port ${port}`);
 });
