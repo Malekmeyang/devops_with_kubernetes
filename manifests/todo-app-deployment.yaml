@@ -14,4 +14,7 @@ spec:
     spec:
       containers:
         - name: todo-app
-          image: maleksekkaf/todo-app:0.1
+          image: maleksekkaf/todo-app:0.2
+          env:
+            - name: PORT
+              value: "3000"
