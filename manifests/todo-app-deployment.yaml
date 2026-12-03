@@ -20,7 +20,7 @@ spec:
             claimName: pingpong-claim
       containers:
         - name: todo-app
-          image: maleksekkaf/todo-app:0.8
+          image: maleksekkaf/todo-app:0.9
           env:
             - name: PORT
               value: "3000"

@@ -9,12 +9,6 @@ const imagePath = path.join(cacheDir, "image.jpg");
 const metaPath = path.join(cacheDir, "meta.json");
 const ttlMs = 10 * 60 * 1000;
 
-const initialTodos = [
-  "Learn Kubernetes",
-  "Build a todo app",
-  "Deploy with Ingress and PersistentVolume",
-];
-
 fs.mkdirSync(cacheDir, { recursive: true });
 
 function downloadImage(url, dest, hops = 5) {
@@ -82,14 +76,6 @@ async function ensureImage() {
   }
 }
 
-function escapeHtml(str) {
-  return String(str)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
-
 const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/image.jpg") {
     try {
@@ -107,10 +93,6 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "GET" && req.url === "/") {
-    const todoItems = initialTodos
-      .map((item) => `<li>${escapeHtml(item)}</li>`)
-      .join("\n    ");
-
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     res.end(`<!DOCTYPE html>
 <html lang="en">
@@ -138,19 +120,47 @@ const server = http.createServer(async (req, res) => {
     />
     <button type="submit">Send</button>
   </form>
-  <ul id="todo-list">
-    ${todoItems}
-  </ul>
+  <ul id="todo-list"></ul>
   <p>DevOps with Kubernetes 2026</p>
   <script>
     const form = document.getElementById("todo-form");
     const input = document.getElementById("todo-input");
-    form.addEventListener("submit", (e) => {
+    const list = document.getElementById("todo-list");
+
+    function renderTodos(todos) {
+      list.innerHTML = "";
+      for (const todo of todos) {
+        const li = document.createElement("li");
+        li.textContent = todo.text;
+        list.appendChild(li);
+      }
+    }
+
+    async function loadTodos() {
+      const res = await fetch("/todos");
+      if (!res.ok) return;
+      const todos = await res.json();
+      renderTodos(todos);
+    }
+
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const val = input.value.trim();
       if (!val || val.length > 140) return;
-      input.value = "";
+
+      const res = await fetch("/todos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: val }),
+      });
+
+      if (res.ok) {
+        input.value = "";
+        await loadTodos();
+      }
     });
+
+    loadTodos();
   </script>
 </body>
 </html>`);
