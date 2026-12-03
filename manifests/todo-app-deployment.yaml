@@ -12,9 +12,20 @@ spec:
       labels:
         app: todo-app
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: k3d-k3s-default-agent-0
+      volumes:
+        - name: todo-cache
+          persistentVolumeClaim:
+            claimName: pingpong-claim
       containers:
         - name: todo-app
-          image: maleksekkaf/todo-app:0.2
+          image: maleksekkaf/todo-app:0.3
           env:
             - name: PORT
               value: "3000"
+            - name: CACHE_DIR
+              value: "/usr/src/app/files/todo-cache"
+          volumeMounts:
+            - name: todo-cache
+              mountPath: /usr/src/app/files
