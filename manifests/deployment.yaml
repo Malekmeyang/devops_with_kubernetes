@@ -12,6 +12,23 @@ spec:
       labels:
         app: log-output
     spec:
+      volumes:
+        - name: shared-logs
+          emptyDir: {}
       containers:
-        - name: log-output
-          image: maleksekkaf/log-output:0.2
+        - name: log-generator
+          image: maleksekkaf/log-output:0.3
+          env:
+            - name: MODE
+              value: "generator"
+          volumeMounts:
+            - name: shared-logs
+              mountPath: /usr/src/app/files
+        - name: log-reader
+          image: maleksekkaf/log-output:0.3
+          env:
+            - name: MODE
+              value: "reader"
+          volumeMounts:
+            - name: shared-logs
+              mountPath: /usr/src/app/files
