@@ -1,0 +1,30 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: random-wikipedia-todo
+  namespace: project
+spec:
+  schedule: "0 * * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: wiki-todo
+              image: curlimages/curl:8.11.1
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -e
+                  WIKI_URL=$(curl -sI https://en.wikipedia.org/wiki/Special:Random | tr -d '\r' | awk -F': ' 'tolower($1)=="location" {print $2; exit}')
+                  if [ -z "$WIKI_URL" ]; then
+                    echo "Failed to resolve random Wikipedia URL" >&2
+                    exit 1
+                  fi
+                  TODO_TEXT="Read ${WIKI_URL}"
+                  curl -sf -X POST -H "Content-Type: application/json" \
+                    -d "{\"text\":\"${TODO_TEXT}\"}" \
+                    http://todo-backend-svc:2345/todos > /dev/null
+                  echo "Created todo: ${TODO_TEXT}"
