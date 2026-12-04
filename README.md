@@ -1,0 +1,1 @@
+- [2.10](https://github.com/Malekmeyang/devops_with_kubernetes/releases/tag/2.10) — [todo-backend](https://github.com/Malekmeyang/devops_with_kubernetes/tree/2.10/todo-backend) ja [manifests](https://github.com/Malekmeyang/devops_with_kubernetes/tree/2.10/manifests)
