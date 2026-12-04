@@ -68,7 +68,7 @@ spec:
     spec:
       containers:
         - name: pingpong
-          image: maleksekkaf/pingpong:0.9
+          image: maleksekkaf/pingpong:0.10
           ports:
             - containerPort: 3000
           env:
@@ -180,6 +180,12 @@ spec:
         - path:
             type: PathPrefix
             value: /pingpong
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
       backendRefs:
         - name: pingpong-svc
           port: 80

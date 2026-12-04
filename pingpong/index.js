@@ -42,12 +42,6 @@ async function incrementAndGetCounter() {
 const server = http.createServer(async (req, res) => {
   try {
     if (req.method === "GET" && req.url === "/") {
-      res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("ok\n");
-      return;
-    }
-
-    if (req.method === "GET" && req.url === "/pingpong") {
       const current = await getCounter();
       await incrementAndGetCounter();
       res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
