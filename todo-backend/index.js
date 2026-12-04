@@ -1,4 +1,4 @@
-const http = require("http");
+﻿const http = require("http");
 const { Pool } = require("pg");
 
 const port = Number(process.env.PORT);
@@ -11,12 +11,9 @@ if (!port || !databaseUrl) {
 const pool = new Pool({ connectionString: databaseUrl });
 
 async function initDb() {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS todos (
-      id SERIAL PRIMARY KEY,
-      text VARCHAR(140) NOT NULL
-    );
-  `);
+  await pool.query(
+    "CREATE TABLE IF NOT EXISTS todos (id SERIAL PRIMARY KEY, text VARCHAR(140) NOT NULL);"
+  );
 }
 
 function readJsonBody(req) {
@@ -42,6 +39,7 @@ function readJsonBody(req) {
 
 const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || "/").split("?")[0];
+  console.log("[request] method=" + req.method + " path=" + urlPath);
 
   try {
     if (req.method === "GET" && urlPath === "/todos") {
@@ -52,16 +50,27 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "POST" && urlPath === "/todos") {
-      const body = await readJsonBody(req);
+      let body;
+      try {
+        body = await readJsonBody(req);
+      } catch (err) {
+        console.warn("[rejected] reason=invalid_json error=" + JSON.stringify(err.message));
+        res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ error: err.message }));
+        return;
+      }
+
       const text = typeof body.text === "string" ? body.text.trim() : "";
 
       if (!text) {
+        console.warn("[rejected] reason=empty_todo");
         res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
         res.end(JSON.stringify({ error: "Todo text cannot be empty" }));
         return;
       }
 
       if (text.length > 140) {
+        console.warn("[rejected] reason=too_long length=" + text.length + " text=" + JSON.stringify(text));
         res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
         res.end(JSON.stringify({ error: "Todo text exceeds 140 characters" }));
         return;
@@ -71,6 +80,7 @@ const server = http.createServer(async (req, res) => {
         "INSERT INTO todos (text) VALUES ($1) RETURNING id, text",
         [text]
       );
+      console.log("[created] id=" + result.rows[0].id + " text=" + JSON.stringify(result.rows[0].text));
 
       res.writeHead(201, { "Content-Type": "application/json; charset=utf-8" });
       res.end(JSON.stringify(result.rows[0]));
@@ -80,7 +90,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(404, { "Content-Type": "application/json; charset=utf-8" });
     res.end(JSON.stringify({ error: "Not found" }));
   } catch (err) {
-    console.error("Request error:", err);
+    console.error("[error]", err);
     res.writeHead(500, { "Content-Type": "application/json; charset=utf-8" });
     res.end(JSON.stringify({ error: "Internal server error" }));
   }
@@ -89,7 +99,7 @@ const server = http.createServer(async (req, res) => {
 async function start() {
   await initDb();
   server.listen(port, () => {
-    console.log(`Todo backend listening on port ${port}`);
+    console.log("Todo backend listening on port " + port);
   });
 }
 

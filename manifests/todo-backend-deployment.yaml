@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: todo-backend
-          image: maleksekkaf/todo-backend:0.3
+          image: maleksekkaf/todo-backend:0.6
           env:
             - name: PORT
               value: "3000"
