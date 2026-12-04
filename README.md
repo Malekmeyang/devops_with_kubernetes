@@ -3,8 +3,8 @@
 ## Exercises
 
 ### 1
-- **1.1:** [Release 1.1](https://github.com/Malekmeyang/devops_with_kubernetes/releases/tag/1.1) — [manifests](https://github.com/Malekmeyang/devops_with_kubernetes/tree/1.1/manifests)
-- **1.2:** [Release 1.2](https://github.com/Malekmeyang/devops_with_kubernetes/releases/tag/1.2) — [manifests](https://github.com/Malekmeyang/devops_with_kubernetes/tree/1.2/manifests)
+- **1.1:** [Release 1.1](https://github.com/Malekmeyang/devops_with_kubernetes/releases/tag/1.1) — [index.js](https://github.com/Malekmeyang/devops_with_kubernetes/blob/1.1/index.js)
+- **1.2:** [Release 1.2](https://github.com/Malekmeyang/devops_with_kubernetes/releases/tag/1.2) — [todo-app](https://github.com/Malekmeyang/devops_with_kubernetes/tree/1.2/todo-app)
 - **1.3:** [Release 1.3](https://github.com/Malekmeyang/devops_with_kubernetes/releases/tag/1.3) — [manifests](https://github.com/Malekmeyang/devops_with_kubernetes/tree/1.3/manifests)
 - **1.4:** [Release 1.4](https://github.com/Malekmeyang/devops_with_kubernetes/releases/tag/1.4) — [manifests](https://github.com/Malekmeyang/devops_with_kubernetes/tree/1.4/manifests)
 - **1.5:** [Release 1.5](https://github.com/Malekmeyang/devops_with_kubernetes/releases/tag/1.5) — [manifests](https://github.com/Malekmeyang/devops_with_kubernetes/tree/1.5/manifests)
