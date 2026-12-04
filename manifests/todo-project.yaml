@@ -1,0 +1,281 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: project
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: todo-config
+  namespace: project
+data:
+  IMAGE_URL: "https://picsum.photos/1200"
+  IMAGE_FILE_NAME: "image.jpg"
+  META_FILE_NAME: "meta.json"
+  IMAGE_TTL_MS: "600000"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: todo-db-secret
+  namespace: project
+type: Opaque
+stringData:
+  DATABASE_URL: "postgres://todouser:todopass@todo-postgres-stset-0.todo-postgres-svc.project.svc.cluster.local:5432/tododb"
+  POSTGRES_USER: "todouser"
+  POSTGRES_PASSWORD: "todopass"
+  POSTGRES_DB: "tododb"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: todo-db-config
+  namespace: project
+data:
+  PGDATA: "/var/lib/postgresql/data/pgdata"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-postgres-svc
+  namespace: project
+spec:
+  ports:
+    - port: 5432
+      name: web
+  clusterIP: None
+  selector:
+    app: todo-postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: todo-postgres-stset
+  namespace: project
+spec:
+  serviceName: todo-postgres-svc
+  replicas: 1
+  selector:
+    matchLabels:
+      app: todo-postgres
+  template:
+    metadata:
+      labels:
+        app: todo-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+              name: web
+          envFrom:
+            - configMapRef:
+                name: todo-db-config
+            - secretRef:
+                name: todo-db-secret
+          volumeMounts:
+            - name: todo-postgres-data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:
+    - metadata:
+        name: todo-postgres-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-backend-dep
+  namespace: project
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: todo-backend
+  template:
+    metadata:
+      labels:
+        app: todo-backend
+    spec:
+      containers:
+        - name: todo-backend
+          image: maleksekkaf/todo-backend:0.6
+          ports:
+            - containerPort: 3000
+          env:
+            - name: PORT
+              value: "3000"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: todo-db-secret
+                  key: DATABASE_URL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-backend-svc
+  namespace: project
+spec:
+  type: ClusterIP
+  selector:
+    app: todo-backend
+  ports:
+    - port: 80
+      protocol: TCP
+      targetPort: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-app-dep
+  namespace: project
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: todo-app
+  template:
+    metadata:
+      labels:
+        app: todo-app
+    spec:
+      volumes:
+        - name: todo-cache
+          emptyDir: {}
+      containers:
+        - name: todo-app
+          image: maleksekkaf/todo-app:0.10
+          ports:
+            - containerPort: 3000
+          env:
+            - name: PORT
+              value: "3000"
+            - name: CACHE_DIR
+              value: "/usr/src/app/files/todo-cache"
+            - name: IMAGE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-config
+                  key: IMAGE_URL
+            - name: IMAGE_FILE_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-config
+                  key: IMAGE_FILE_NAME
+            - name: META_FILE_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-config
+                  key: META_FILE_NAME
+            - name: IMAGE_TTL_MS
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-config
+                  key: IMAGE_TTL_MS
+          volumeMounts:
+            - name: todo-cache
+              mountPath: /usr/src/app/files
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-app-svc
+  namespace: project
+spec:
+  type: ClusterIP
+  selector:
+    app: todo-app
+  ports:
+    - port: 80
+      protocol: TCP
+      targetPort: 3000
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: my-gateway
+  namespace: default
+spec:
+  gatewayClassName: gke-l7-global-external-managed
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: All
+        kinds:
+          - kind: HTTPRoute
+---
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: HTTPRoute
+metadata:
+  name: todo-route
+  namespace: project
+spec:
+  parentRefs:
+    - name: my-gateway
+      namespace: default
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /todos
+      backendRefs:
+        - name: todo-backend-svc
+          port: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: todo-app-svc
+          port: 80
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: random-wikipedia-todo
+  namespace: project
+spec:
+  schedule: "0 * * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: wiki-todo
+              image: curlimages/curl:8.11.1
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -e
+                  WIKI_URL=$(curl -sIL -o /dev/null -w '%{url_effective}' https://en.wikipedia.org/wiki/Special:Random)
+                  TITLE=$(echo "$WIKI_URL" | sed 's|.*/wiki/||' | tr '_' ' ')
+                  curl -sf -X POST -H "Content-Type: application/json" \
+                    -d "{\"todo\":\"Read $TITLE\"}" \
+                    http://todo-backend-svc.project.svc.cluster.local:80/todos
+---
+apiVersion: networking.gke.io/v1
+kind: HealthCheckPolicy
+metadata:
+  name: todo-backend-hc
+  namespace: project
+spec:
+  default:
+    config:
+      type: HTTP
+      httpHealthCheck:
+        requestPath: /todos
+        port: 3000
+  targetRef:
+    group: ""
+    kind: Service
+    name: todo-backend-svc
